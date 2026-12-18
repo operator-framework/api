@@ -256,7 +256,7 @@ func (data *multiArchValidator) loadImagesFromCSV() {
 			}
 
 			// Collect nodeAffinity boundaries for all images
-			data.imageNodeAffinity[c.Image] = append(extractNodeAffinityPlatforms(v.Spec.Template.Spec))
+			data.imageNodeAffinity[c.Image] = extractNodeAffinityPlatforms(v.Spec.Template.Spec)
 		}
 
 		// If we do not find a container called manager then we
