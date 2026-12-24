@@ -47,6 +47,10 @@ func validateBundle(bundle *manifests.Bundle) (result errors.ManifestResult) {
 	if nameErrors != nil {
 		result.Add(nameErrors...)
 	}
+	unknownFieldErrors := validateUnknownCSVFields(bundle)
+	if unknownFieldErrors != nil {
+		result.Add(unknownFieldErrors...)
+	}
 	relatedImagesErrors := validateRelatedImages(bundle)
 	if relatedImagesErrors != nil {
 		result.Add(relatedImagesErrors...)
@@ -62,6 +66,25 @@ func validateBundleName(bundle *manifests.Bundle) []errors.Error {
 		expectedName := fmt.Sprintf("%s-v%s-%s", bundle.Package, bundle.CSV.Spec.Version.String(), bundle.CSV.Spec.Release.String())
 		if bundle.Name != expectedName {
 			errs = append(errs, errors.ErrInvalidBundle(fmt.Sprintf("bundle name with release versioning %q does not match expected name %q", bundle.Name, expectedName), bundle.Name))
+		}
+	}
+	return errs
+}
+
+// validateUnknownCSVFields warns about fields that the ClusterServiceVersion type does not have.
+func validateUnknownCSVFields(bundle *manifests.Bundle) []errors.Error {
+	var errs []errors.Error
+	for _, obj := range bundle.Objects {
+		if obj.GetKind() != operatorsv1alpha1.ClusterServiceVersionKind {
+			continue
+		}
+		err := runtime.DefaultUnstructuredConverter.FromUnstructuredWithValidation(obj.Object, &operatorsv1alpha1.ClusterServiceVersion{}, true)
+		strictErr, ok := runtime.AsStrictDecodingError(err)
+		if !ok {
+			continue
+		}
+		for _, e := range strictErr.Errors() {
+			errs = append(errs, errors.WarnInvalidCSV(e.Error(), obj.GetName()))
 		}
 	}
 	return errs

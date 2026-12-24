@@ -452,3 +452,26 @@ func TestValidateRelatedImages(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateUnknownCSVFields(t *testing.T) {
+	bundle, err := manifests.GetBundleFromDir("./testdata/valid_bundle_v1")
+	require.NoError(t, err)
+	require.Empty(t, validateUnknownCSVFields(bundle))
+
+	for _, obj := range bundle.Objects {
+		if obj.GetKind() != v1alpha1.ClusterServiceVersionKind {
+			continue
+		}
+		require.NoError(t, unstructured.SetNestedField(obj.Object, "1.30.0", "spec", "miniKubeVersion"))
+		require.NoError(t, unstructured.SetNestedField(obj.Object, "v0.0.0", "spec", "install", "spec", "replaces"))
+	}
+
+	var got []string
+	for _, w := range validateBundle(bundle).Warnings {
+		got = append(got, w.Detail)
+	}
+	require.ElementsMatch(t, []string{
+		`(memcached-operator.v0.0.1) unknown field "spec.miniKubeVersion"`,
+		`(memcached-operator.v0.0.1) unknown field "spec.install.spec.replaces"`,
+	}, got)
+}
